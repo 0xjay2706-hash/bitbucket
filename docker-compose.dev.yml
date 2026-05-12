@@ -1,0 +1,83 @@
+# Development Docker Compose - Use with: docker-compose -f docker-compose.dev.yml up
+
+services:
+  # Development Next.js Application with hot reload
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      network: host
+    container_name: pratah-app-dev
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+      - 1.1.1.1
+    environment:
+      - NODE_ENV=development
+      - MONGODB_URI=mongodb://mongo:27017/pratah
+      - JWT_SECRET=dev-jwt-secret-key
+      - NEXTAUTH_URL=http://localhost:3000
+      - NEXTAUTH_SECRET=dev-nextauth-secret
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - pratah-network-dev
+
+  # MongoDB Database
+  mongo:
+    image: mongo:7.0
+    container_name: pratah-mongo-dev
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    environment:
+      - MONGO_INITDB_DATABASE=pratah
+    volumes:
+      - mongo-data-dev:/data/db
+      - ./scripts/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    networks:
+      - pratah-network-dev
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # Mongo Express - Database Admin UI
+  mongo-express:
+    image: mongo-express:1.0.2-20
+    container_name: pratah-mongo-express-dev
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    environment:
+      - ME_CONFIG_MONGODB_URL=mongodb://mongo:27017/
+      - ME_CONFIG_BASICAUTH=false
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - pratah-network-dev
+
+networks:
+  pratah-network-dev:
+    driver: bridge
+
+volumes:
+  mongo-data-dev:
+    driver: local

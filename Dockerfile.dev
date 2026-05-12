@@ -1,0 +1,22 @@
+# Development Dockerfile with hot reload support
+FROM node:20-slim
+
+WORKDIR /app
+
+# Install pnpm using npm
+RUN npm install -g pnpm@9
+
+# Copy package files
+COPY package.json pnpm-lock.yaml* ./
+
+# Install dependencies
+RUN pnpm install
+
+# Copy application code
+COPY . .
+
+# Expose port
+EXPOSE 3000
+
+# Start development server
+CMD ["pnpm", "dev"]
